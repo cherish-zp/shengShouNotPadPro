@@ -43,6 +43,38 @@ export default function EditorContainer() {
     </div>
   ) : null;
 
+  // ── 所有 Hook 必须位于下方「空状态提前 return」之前 ──
+  // 否则「无标签 → 有标签」时 Hook 数量变化，React 抛 #310（Rendered more hooks than
+  // during the previous render）并卸载整棵树——启动时先渲染空状态、随后 hydrate 出标签，
+  // 必然触发，表现为整窗黑屏。
+  // 分屏模式的滚动同步：编辑器滚动 → 预览按比例跟随（防回环用 ref 标记）
+  const previewRef = useRef<HTMLDivElement>(null);
+  const syncingRef = useRef(false);
+  const handleEditorScroll = useCallback(() => {
+    if (mdViewMode !== "split" || syncingRef.current) return;
+    const view = useEditorStore.getState().editorView;
+    const preview = previewRef.current;
+    if (!view || !preview) return;
+    const scrollDom = view.scrollDOM;
+    const max = scrollDom.scrollHeight - scrollDom.clientHeight;
+    if (max <= 0) return;
+    const ratio = scrollDom.scrollTop / max;
+    syncingRef.current = true;
+    preview.scrollTop = ratio * (preview.scrollHeight - preview.clientHeight);
+    requestAnimationFrame(() => {
+      syncingRef.current = false;
+    });
+  }, [mdViewMode]);
+
+  useEffect(() => {
+    if (mdViewMode !== "split") return;
+    const view = useEditorStore.getState().editorView;
+    if (!view) return;
+    const dom = view.scrollDOM;
+    dom.addEventListener("scroll", handleEditorScroll);
+    return () => dom.removeEventListener("scroll", handleEditorScroll);
+  }, [mdViewMode, handleEditorScroll, activeTabId, showPreview]);
+
   if (!activeTabId || tabs.length === 0) {
     return (
       <div
@@ -103,33 +135,6 @@ export default function EditorContainer() {
     );
   }
 
-  // 分屏模式的滚动同步：编辑器滚动 → 预览按比例跟随（防回环用 ref 标记）
-  const previewRef = useRef<HTMLDivElement>(null);
-  const syncingRef = useRef(false);
-  const handleEditorScroll = useCallback(() => {
-    if (mdViewMode !== "split" || syncingRef.current) return;
-    const view = useEditorStore.getState().editorView;
-    const preview = previewRef.current;
-    if (!view || !preview) return;
-    const scrollDom = view.scrollDOM;
-    const max = scrollDom.scrollHeight - scrollDom.clientHeight;
-    if (max <= 0) return;
-    const ratio = scrollDom.scrollTop / max;
-    syncingRef.current = true;
-    preview.scrollTop = ratio * (preview.scrollHeight - preview.clientHeight);
-    requestAnimationFrame(() => {
-      syncingRef.current = false;
-    });
-  }, [mdViewMode]);
-
-  useEffect(() => {
-    if (mdViewMode !== "split") return;
-    const view = useEditorStore.getState().editorView;
-    if (!view) return;
-    const dom = view.scrollDOM;
-    dom.addEventListener("scroll", handleEditorScroll);
-    return () => dom.removeEventListener("scroll", handleEditorScroll);
-  }, [mdViewMode, handleEditorScroll, activeTabId, showPreview]);
 
   return (
     <div style={{ position: "relative", flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>

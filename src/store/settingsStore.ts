@@ -99,9 +99,11 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   loadSettings: () => {
     try {
       // 确保 Tauri 原生窗口底层透明（只需一次），CSS opacity 才能透出桌面
-      import("@tauri-apps/api/window").then(({ getCurrentWindow }) => {
-        getCurrentWindow().setBackgroundColor("transparent");
-      }).catch(() => {});
+      import("@tauri-apps/api/window")
+        .then(({ getCurrentWindow }) => getCurrentWindow().setBackgroundColor("transparent"))
+        .catch(() => {
+          // 非 Tauri / 权限不足：窗口保持不透明底色，不影响功能
+        });
 
       const saved = localStorage.getItem(SETTINGS_KEY);
       if (saved) {

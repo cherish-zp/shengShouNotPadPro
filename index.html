@@ -11,6 +11,9 @@
         height: 100%;
         overflow: hidden;
       }
+      /* 启动兜底底色：CSS 主题文件加载前/变量缺失时，窗口也不至于透出系统黑色底。
+         index.css 的 html/body 规则随后加载会按皮肤覆盖成对应主题色。 */
+      html, body { background: #F5F5F7; }
     </style>
   </head>
   <body>
