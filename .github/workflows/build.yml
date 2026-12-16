@@ -468,6 +468,18 @@ jobs:
           print("DONE")
           PYEOF
 
+      # 确保 Release 已正式发布：若 tauri-action 在矩阵并行下先建了草稿
+      # （或仓库里已存在同名草稿），这里统一 PATCH 成 draft=false，
+      # 否则匿名用户在 Releases 页只能看到上一个版本（v0.2.6）。
+      - name: Publish release (ensure not draft)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api -X PATCH "repos/${GITHUB_REPOSITORY}/releases/tags/${{ github.ref_name }}" \
+            -F draft=false -F prerelease=false
+          echo "release ${{ github.ref_name }} published"
+
   # ---------- Gitee 同步（圣手码头模式）----------
   # GitHub Release 发布后，把附件同步到 Gitee Release。全程 best-effort：
   # 未配置 GITEE_TOKEN 时跳过；同步失败不阻塞 GitHub 发布（可用
