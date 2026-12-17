@@ -33,13 +33,14 @@ export const porcelainEditorTheme = EditorView.theme({
     backgroundColor: "transparent",
     color: "#344054",
   },
-  // 当前行：极微弱高亮带
+  // 当前行：极微弱高亮带（半透明：选区层 z-index -2 在行背景之下，
+  // 不透明底会把选区整段盖掉——浅色主题「选中文字没有高亮」的根因）
   ".cm-activeLine": {
-    backgroundColor: "#F4F7FB",
+    backgroundColor: "rgba(37, 99, 235, 0.04)",
   },
-  // 选区：清透钴蓝 14%
+  // 选区：跟随主题 / 强调色令牌（--selection 由 applyAccentColor 写入）
   ".cm-selectionBackground, &.cm-focused .cm-selectionBackground": {
-    backgroundColor: "rgba(37, 99, 235, 0.14) !important",
+    backgroundColor: "var(--selection) !important",
   },
   ".cm-cursor, .cm-dropCursor": {
     borderLeftColor: "var(--accent)",

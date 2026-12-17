@@ -92,7 +92,7 @@
   --gutter-bg: transparent; /* 行号槽与编辑区同色，去生硬竖线分区 */
   --gutter-text: #B8C0CC; /* 行号极淡灰 */
   --gutter-text-active: #344054; /* 当前行行号高亮 */
-  --active-line: #F4F7FB; /* 极微弱高亮带 */
+  --active-line: rgba(37, 99, 235, 0.04); /* 当前行高亮带：半透明，不能遮住选区层（选区层 z-index -2 在行背景之下） */
   --panel-edge: #EDEEF0; /* 左右分栏 1px 边界（不加阴影） */
   --sidebar-bg: #F0F1F4; /* 侧边栏：比主背景降一档明度 */
   --row-selected: rgba(59, 107, 245, 0.08); /* 侧栏选中行：冷蓝浅底（替代发灰的旧底色） */
