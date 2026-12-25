@@ -163,8 +163,13 @@ function makeTheme() {
       background: "var(--hl-search-match)",
       borderRadius: "2px",
     },
+    // 其余命中只是安静的一层底；当前项再叠一圈强调色描边——
+    // 上百个命中同屏时，靠轮廓而不是色差锁定「我现在在哪一处」
     ".cm-searchMatch.cm-searchMatch-selected": {
       background: "var(--hl-search-match-selected)",
+      borderRadius: "2px",
+      outline: "1px solid var(--accent)",
+      outlineOffset: "-1px",
     },
   });
 }

@@ -107,7 +107,7 @@
   --hl-property: #93c5fd;
   --hl-function: #7dd3fc;
   --hl-regexp: #f0a6c8;
-  --hl-search-match: rgb(240 184 96 / 0.28);
+  --hl-search-match: rgb(240 184 96 / 0.16);
   --hl-search-match-selected: rgb(240 184 96 / 0.5);
 
   /* ── 星夜流心动效语义令牌（背景渐变 / 光效 / 选中态 / 节奏统一出口） ── */
