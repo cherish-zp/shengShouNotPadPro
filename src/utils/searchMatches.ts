@@ -51,3 +51,14 @@ export function computeMatches(
   }
   return results;
 }
+
+/**
+ * 从 pos 起向后找第一个匹配的下标；光标之后没有则环绕回第 1 个。
+ * 打开搜索 / 改查询时用它决定「当前是第几个」——从光标位置往下找，
+ * 而不是永远从文件头数起。没有匹配返回 -1。
+ */
+export function matchIndexAtOrAfter(matches: SearchMatch[], pos: number): number {
+  if (matches.length === 0) return -1;
+  const index = matches.findIndex((m) => m.from >= pos);
+  return index === -1 ? 0 : index;
+}

@@ -1,10 +1,11 @@
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { X, ChevronUp, ChevronDown, Regex, CaseSensitive, Replace, ReplaceAll } from "lucide-react";
 import { EditorSelection } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
 import { useSearchStore } from "@/store/searchStore";
 import { useTabStore } from "@/store/tabStore";
 import { useEditorStore } from "@/store/editorStore";
-import { computeMatches } from "@/utils/searchMatches";
+import { computeMatches, matchIndexAtOrAfter } from "@/utils/searchMatches";
 import { setSearchMatches } from "@/utils/cm/searchHighlight";
 import { useStarrySkin } from "@/hooks/useStarrySkin";
 import { useRipple } from "@/components/Common/Ripple";
@@ -82,14 +83,40 @@ export default function FindReplace() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, caseSensitive, useRegex, debouncedContent, activeTabId]);
 
+  const currentMatch = matches[currentIndex];
+
   // 当搜索框打开时聚焦
   useEffect(() => {
     if (isOpen) setTimeout(() => inputRef.current?.focus(), 50);
   }, [isOpen]);
 
-  // 重置 currentIndex 当 query 变化时
+  /**
+   * 把编辑器光标移到第 index 个匹配的起点，并居中滚动到可见区域。
+   *
+   * 只移动光标、不选中整段匹配：选中会让 highlightSelectionMatches 把文中其余
+   * 同名片段也点亮，反而分不清「当前」；光标落点与面板的「第 C 列」逐字对齐。
+   * 这里也不调用 view.focus()——焦点必须留在搜索框，否则下一次 ⏎ 会落空。
+   */
+  const reveal = (index: number) => {
+    const view = editorView;
+    const match = matches[index];
+    if (!view || !match) return;
+    const from = Math.min(match.from, view.state.doc.length);
+    view.dispatch({
+      selection: { anchor: from, head: from },
+      effects: EditorView.scrollIntoView(from, { y: "center" }),
+    });
+  };
+
+  // 查询 / 开关变化：从编辑器光标处向后取第一个匹配（到尾部则环绕回第 1 个），
+  // 并滚动到该处——这样「第几个」是从你读到的地方算起，而不是永远从文件头数。
+  // 只随查询条件重新定位；内容防抖重算不打断用户在编辑器里正在敲的位置。
   useEffect(() => {
-    setCurrentIndex(0);
+    const pos = editorView ? editorView.state.selection.main.head : 0;
+    const index = matchIndexAtOrAfter(matches, pos);
+    setCurrentIndex(index < 0 ? 0 : index);
+    if (index >= 0) reveal(index);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, caseSensitive, useRegex]);
 
   // 匹配结果收缩时把计数拉回有效范围
@@ -101,8 +128,8 @@ export default function FindReplace() {
     }
   }, [matches, currentIndex]);
 
-  // 查询高亮：只推装饰（标记全部匹配 + 当前三项加深），
-  // 不改编辑器选区、不移动光标、不抢焦点（v0.2.2 用户反馈）
+  // 查询高亮：这里只推装饰（标记全部匹配 + 当前一项加深）。
+  // 光标移动由上面的 reveal 单独负责——装饰推送不会碰选区，避免每次内容重算都拽走光标。
   useEffect(() => {
     if (!editorView) return;
     setSearchMatches(
@@ -120,12 +147,16 @@ export default function FindReplace() {
 
   const nextMatch = () => {
     if (matches.length === 0) return;
-    setCurrentIndex((currentIndex + 1) % matches.length);
+    const index = (currentIndex + 1) % matches.length;
+    setCurrentIndex(index);
+    reveal(index);
   };
 
   const prevMatch = () => {
     if (matches.length === 0) return;
-    setCurrentIndex(currentIndex <= 0 ? matches.length - 1 : currentIndex - 1);
+    const index = currentIndex <= 0 ? matches.length - 1 : currentIndex - 1;
+    setCurrentIndex(index);
+    reveal(index);
   };
 
   const handleClose = () => {
@@ -195,17 +226,22 @@ export default function FindReplace() {
         <IconBtn title="正则表达式" on={useRegex} onClick={toggleRegex}>
           <Regex size={16} />
         </IconBtn>
-        <span style={{
-          fontSize: 12,
-          color: matches.length > 0 ? "var(--text-primary)" : "var(--text-secondary)",
-          minWidth: 90,
-          textAlign: "center",
-          fontFamily: "monospace",
-        }}>
+        <span
+          role="status"
+          aria-live="polite"
+          style={{
+            fontSize: 12,
+            color: matches.length > 0 ? "var(--text-primary)" : "var(--text-tertiary, var(--text-secondary))",
+            minWidth: 64,
+            textAlign: "center",
+            // 等宽数字：从 9 跳到 10 时不左右抖动
+            fontVariantNumeric: "tabular-nums",
+          }}
+        >
           {query
             ? (matches.length > 0
                 ? `${currentIndex + 1} / ${matches.length}`
-                : "无结果")
+                : "无匹配")
             : ""}
         </span>
         <IconBtn title="上一个 (⇧⏎)" onClick={prevMatch}>
@@ -241,9 +277,22 @@ export default function FindReplace() {
         </div>
       )}
 
-      {matches.length > 0 && (
-        <div style={{ fontSize: 11, color: "var(--text-secondary)" }}>
-          当前位置: 第 {matches[currentIndex]?.line} 行, 第 {matches[currentIndex]?.col} 列
+      {/* 位置行：总数 / 第几个 / 行 / 列——四个数字各司其职，等宽对齐，跳号不抖 */}
+      {currentMatch && (
+        <div
+          data-testid="find-position"
+          title={`共 ${matches.length} 个匹配，当前第 ${currentIndex + 1} 个，位于第 ${currentMatch.line} 行第 ${currentMatch.col} 列`}
+          style={{
+            fontSize: 11,
+            lineHeight: "16px",
+            color: "var(--text-secondary)",
+            fontVariantNumeric: "tabular-nums",
+            whiteSpace: "nowrap",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+          }}
+        >
+          共 {matches.length} 个匹配 · 第 {currentIndex + 1} 个 · 第 {currentMatch.line} 行 · 第 {currentMatch.col} 列
         </div>
       )}
     </div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeMatches } from "./searchMatches";
+import { computeMatches, matchIndexAtOrAfter } from "./searchMatches";
 
 describe("computeMatches", () => {
   it("默认大小写不敏感：所有大小写变体都命中", () => {
@@ -49,5 +49,29 @@ describe("computeMatches", () => {
     const ms = computeMatches("a.b a|b ab", "a.b", {});
     expect(ms).toHaveLength(1);
     expect(ms[0].from).toBe(0);
+  });
+});
+
+describe("matchIndexAtOrAfter", () => {
+  const doc = "foo\nbar foo\nfoo tail";
+  const ms = computeMatches(doc, "foo", {});
+  // 位置：0（行1列1）、8（行2列5）、12（行3列1）
+
+  it("光标停在文档开头：返回第 1 个", () => {
+    expect(matchIndexAtOrAfter(ms, 0)).toBe(0);
+  });
+
+  it("光标在中间：返回光标之后的第一个（跳过光标之前的）", () => {
+    expect(matchIndexAtOrAfter(ms, 1)).toBe(1);
+    expect(matchIndexAtOrAfter(ms, 8)).toBe(1);
+    expect(matchIndexAtOrAfter(ms, 12)).toBe(2);
+  });
+
+  it("光标在最后一个匹配之后：环绕回第 1 个", () => {
+    expect(matchIndexAtOrAfter(ms, doc.length)).toBe(0);
+  });
+
+  it("没有匹配：返回 -1", () => {
+    expect(matchIndexAtOrAfter([], 0)).toBe(-1);
   });
 });
